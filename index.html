@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EZ Fleet Inspection</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%231f6feb'/><path d='M9 16.5l4.5 4.5L23 11.5' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --panel: #ffffff;
+    --panel-2: #fafbfc;
+    --border: #dfe3e8;
+    --text: #1b1f24;
+    --muted: #626b76;
+    --accent: #1f6feb;
+    --pass: #1a7f45;
+    --pass-bg: #e6f4ec;
+    --fail: #c0392b;
+    --fail-bg: #fbeae8;
+    --na: #6b7280;
+    --na-bg: #eef0f3;
+    --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1216; --panel: #171b21; --panel-2: #1d222a; --border: #2b323c;
+      --text: #e6e9ee; --muted: #9aa4b1; --accent: #4f93ff;
+      --pass: #4ac47f; --pass-bg: #12301f; --fail: #ff7a6b; --fail-bg: #331915;
+      --na: #9aa4b1; --na-bg: #232830;
+      --shadow: 0 1px 2px rgba(0,0,0,.4);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  header {
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 10;
+  }
+  .bar { max-width: 900px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .brand { font-weight: 700; font-size: 17px; letter-spacing: -.01em; margin-right: auto; }
+  .brand span { color: var(--accent); }
+  nav { display: flex; gap: 4px; }
+  nav button {
+    background: none; border: 1px solid transparent; color: var(--muted);
+    padding: 6px 12px; border-radius: 999px; cursor: pointer; font: inherit; font-weight: 500;
+  }
+  nav button:hover { color: var(--text); background: var(--panel-2); }
+  nav button[aria-current="page"] { background: var(--accent); color: #fff; }
+  main { max-width: 900px; margin: 0 auto; padding: 20px 16px 60px; }
+  h2 { font-size: 20px; margin: 0 0 4px; letter-spacing: -.01em; }
+  .sub { color: var(--muted); font-size: 13px; margin: 0 0 18px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 16px; margin-bottom: 14px;
+  }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .row > * { flex: 1 1 160px; min-width: 0; }
+  label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: .04em; }
+  input, select, textarea {
+    width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--panel-2); color: var(--text); font: inherit;
+  }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 60px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.danger { color: var(--fail); }
+  .btn.small { padding: 5px 10px; font-size: 13px; font-weight: 500; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+  .spacer { flex: 1; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); font-size: 14px; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  tr:last-child td { border-bottom: none; }
+  .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .plate { font-weight: 700; letter-spacing: .04em; }
+
+  .group { margin-bottom: 18px; }
+  .group h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
+  .item { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; background: var(--panel-2); }
+  .item-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .item-name { flex: 1; min-width: 140px; font-weight: 500; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--panel); }
+  .seg button {
+    border: none; background: none; color: var(--muted); font: inherit; font-weight: 600; font-size: 13px;
+    padding: 6px 12px; cursor: pointer; border-left: 1px solid var(--border);
+  }
+  .seg button:first-child { border-left: none; }
+  .seg button[aria-pressed="true"][data-v="pass"] { background: var(--pass-bg); color: var(--pass); }
+  .seg button[aria-pressed="true"][data-v="fail"] { background: var(--fail-bg); color: var(--fail); }
+  .seg button[aria-pressed="true"][data-v="na"]   { background: var(--na-bg); color: var(--na); }
+  .item textarea { margin-top: 8px; }
+
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: .03em; }
+  .pill.pass { background: var(--pass-bg); color: var(--pass); }
+  .pill.fail { background: var(--fail-bg); color: var(--fail); }
+  .pill.na   { background: var(--na-bg); color: var(--na); }
+
+  .empty { color: var(--muted); text-align: center; padding: 28px 12px; font-size: 14px; }
+  .progress { height: 6px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; margin-top: 10px; }
+  .progress > div { height: 100%; background: var(--accent); transition: width .18s ease; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .defect { border-left: 3px solid var(--fail); padding-left: 10px; margin: 8px 0; font-size: 14px; }
+  .defect small { color: var(--muted); display: block; }
+  .toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+    background: var(--text); color: var(--bg); padding: 9px 16px; border-radius: 999px;
+    font-size: 14px; font-weight: 500; box-shadow: var(--shadow); z-index: 50;
+  }
+  @media print {
+    header, nav, .actions, .no-print { display: none !important; }
+    body { background: #fff; }
+    .card { box-shadow: none; page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand">EZ Fleet <span>Inspection</span></div>
+    <nav id="nav">
+      <button data-view="inspect">Inspect</button>
+      <button data-view="fleet">Fleet</button>
+      <button data-view="history">History</button>
+    </nav>
+  </div>
+</header>
+<main id="app"></main>
+
+<script>
+"use strict";
+
+const STORAGE_KEY = "ez-fleet-inspection/v1";
+
+const CHECKLIST = [
+  { group: "Exterior & Body", items: [
+    "Body panels / no new damage",
+    "Doors, hinges & latches",
+    "Windshield & glass",
+    "Mirrors",
+    "License plate & registration visible",
+  ]},
+  { group: "Tires, Wheels & Brakes", items: [
+    "Tire tread depth",
+    "Tire pressure",
+    "Wheel lugs & rims",
+    "Spare tire & jack",
+    "Service brake operation",
+    "Parking brake holds",
+  ]},
+  { group: "Lights & Signals", items: [
+    "Headlights (high & low)",
+    "Brake lights",
+    "Turn signals & hazards",
+    "Reverse lights",
+    "Marker & clearance lights",
+    "Horn",
+  ]},
+  { group: "Under the Hood", items: [
+    "Engine oil level",
+    "Coolant level",
+    "Brake fluid level",
+    "Washer fluid level",
+    "Belts & hoses",
+    "Battery & terminals",
+    "Visible leaks",
+  ]},
+  { group: "Cab & Interior", items: [
+    "Seat belts",
+    "Seats & adjusters",
+    "Wipers & washers",
+    "Heater / defroster / A/C",
+    "Gauges & warning lamps",
+    "Cleanliness",
+  ]},
+  { group: "Safety Equipment", items: [
+    "Fire extinguisher (charged, in date)",
+    "First aid kit",
+    "Warning triangles / flares",
+    "Insurance & inspection documents",
+  ]},
+];
+
+const ITEMS = CHECKLIST.flatMap(g => g.items.map(name => ({ id: slug(g.group + "-" + name), group: g.group, name })));
+
+function slug(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function today() { return new Date().toISOString().slice(0, 10); }
+function fmtDate(d) {
+  const t = new Date(d + "T00:00:00");
+  return isNaN(t) ? d : t.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+
+/* ---------- state ---------- */
+
+let state = load();
+let view = "inspect";
+let draft = null;
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return { vehicles: parsed.vehicles || [], inspections: parsed.inspections || [] };
+    }
+  } catch (e) { /* corrupt or unavailable storage: fall through to seed */ }
+  return seed();
+}
+
+function save() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {
+    toast("Could not save — browser storage is unavailable");
+  }
+}
+
+function seed() {
+  return {
+    vehicles: [
+      { id: uid(), plate: "FL-1042", makeModel: "Ford Transit 350", year: 2021, odometer: 68420 },
+      { id: uid(), plate: "FL-1187", makeModel: "Isuzu NPR-HD", year: 2019, odometer: 131905 },
+      { id: uid(), plate: "FL-2260", makeModel: "Toyota Hilux", year: 2023, odometer: 24310 },
+    ],
+    inspections: [],
+  };
+}
+
+function newDraft(vehicleId) {
+  const v = state.vehicles.find(x => x.id === vehicleId) || state.vehicles[0];
+  return {
+    id: uid(),
+    vehicleId: v ? v.id : null,
+    inspector: lastInspector(),
+    date: today(),
+    odometer: v ? v.odometer : "",
+    notes: "",
+    results: {},
+  };
+}
+
+function lastInspector() {
+  const last = state.inspections[0];
+  return last ? last.inspector : "";
+}
+
+/* ---------- rendering ---------- */
+
+const app = document.getElementById("app");
+
+function render() {
+  document.querySelectorAll("#nav button").forEach(b => {
+    if (b.dataset.view === view) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  });
+  if (view === "inspect") renderInspect();
+  else if (view === "fleet") renderFleet();
+  else renderHistory();
+}
+
+function renderInspect() {
+  if (!state.vehicles.length) {
+    app.innerHTML = `
+      <h2>New inspection</h2>
+      <p class="sub">Walk the checklist, mark each item, and save a signed-off record.</p>
+      <div class="card"><div class="empty">Add a vehicle to the fleet before starting an inspection.</div>
+        <div class="actions"><button class="btn primary" data-go="fleet">Go to fleet</button></div>
+      </div>`;
+    return;
+  }
+  if (!draft) draft = newDraft(state.vehicles[0].id);
+
+  const done = ITEMS.filter(i => draft.results[i.id]).length;
+  const failed = ITEMS.filter(i => (draft.results[i.id] || {}).status === "fail");
+  const pct = Math.round((done / ITEMS.length) * 100);
+
+  const groups = CHECKLIST.map(g => `
+    <div class="group">
+      <h3>${esc(g.group)}</h3>
+      ${g.items.map(name => {
+        const item = ITEMS.find(i => i.group === g.group && i.name === name);
+        const r = draft.results[item.id] || {};
+        return `
+        <div class="item">
+          <div class="item-head">
+            <div class="item-name">${esc(name)}</div>
+            <div class="seg" role="group" aria-label="${esc(name)}">
+              ${["pass", "fail", "na"].map(v => `
+                <button type="button" data-mark="${item.id}" data-v="${v}"
+                  aria-pressed="${r.status === v}">${v === "na" ? "N/A" : v[0].toUpperCase() + v.slice(1)}</button>`).join("")}
+            </div>
+          </div>
+          ${r.status === "fail" ? `<textarea data-note="${item.id}" placeholder="Describe the defect (required)">${esc(r.note || "")}</textarea>` : ""}
+        </div>`;
+      }).join("")}
+    </div>`).join("");
+
+  app.innerHTML = `
+    <h2>New inspection</h2>
+    <p class="sub">Walk the checklist, mark each item, and save a signed-off record.</p>
+
+    <div class="card">
+      <div class="row">
+        <div>
+          <label for="f-vehicle">Vehicle</label>
+          <select id="f-vehicle">
+            ${state.vehicles.map(v => `<option value="${v.id}" ${v.id === draft.vehicleId ? "selected" : ""}>${esc(v.plate)} — ${esc(v.makeModel)}</option>`).join("")}
+          </select>
+        </div>
+        <div>
+          <label for="f-inspector">Inspector</label>
+          <input id="f-inspector" value="${esc(draft.inspector)}" placeholder="Name">
+        </div>
+        <div>
+          <label for="f-date">Date</label>
+          <input id="f-date" type="date" value="${esc(draft.date)}">
+        </div>
+        <div>
+          <label for="f-odo">Odometer</label>
+          <input id="f-odo" type="number" min="0" value="${esc(draft.odometer)}" placeholder="km">
+        </div>
+      </div>
+      <div class="progress"><div style="width:${pct}%"></div></div>
+      <div class="hint">${done} of ${ITEMS.length} items marked${failed.length ? ` · <strong style="color:var(--fail)">${failed.length} failing</strong>` : ""}</div>
+    </div>
+
+    <div class="card">${groups}</div>
+
+    <div class="card">
+      <label for="f-notes">General notes</label>
+      <textarea id="f-notes" placeholder="Anything else worth recording">${esc(draft.notes)}</textarea>
+      <div class="actions">
+        <button class="btn primary" id="save-inspection">Save inspection</button>
+        <button class="btn small" id="mark-all-pass">Mark remaining as pass</button>
+        <div class="spacer"></div>
+        <button class="btn small danger" id="discard">Discard</button>
+      </div>
+    </div>`;
+}
+
+function renderFleet() {
+  app.innerHTML = `
+    <h2>Fleet</h2>
+    <p class="sub">${state.vehicles.length} vehicle${state.vehicles.length === 1 ? "" : "s"} on the roster.</p>
+
+    <div class="card">
+      ${state.vehicles.length ? `
+      <table>
+        <thead><tr><th>Plate</th><th>Make &amp; model</th><th>Year</th><th>Odometer</th><th>Last inspection</th><th></th></tr></thead>
+        <tbody>
+          ${state.vehicles.map(v => {
+            const last = state.inspections.find(i => i.vehicleId === v.id);
+            return `<tr>
+              <td class="plate">${esc(v.plate)}</td>
+              <td>${esc(v.makeModel)}</td>
+              <td class="mono">${esc(v.year || "")}</td>
+              <td class="mono">${v.odometer ? Number(v.odometer).toLocaleString() : "—"}</td>
+              <td>${last ? `${fmtDate(last.date)} <span class="pill ${last.result}">${last.result.toUpperCase()}</span>` : '<span style="color:var(--muted)">never</span>'}</td>
+              <td style="text-align:right"><button class="btn small danger" data-del-vehicle="${v.id}">Remove</button></td>
+            </tr>`;
+          }).join("")}
+        </tbody>
+      </table>` : `<div class="empty">No vehicles yet.</div>`}
+    </div>
+
+    <div class="card">
+      <h3 style="margin:0 0 12px;font-size:15px">Add a vehicle</h3>
+      <div class="row">
+        <div><label for="v-plate">Plate</label><input id="v-plate" placeholder="FL-1042"></div>
+        <div><label for="v-model">Make &amp; model</label><input id="v-model" placeholder="Ford Transit 350"></div>
+        <div><label for="v-year">Year</label><input id="v-year" type="number" min="1950" max="2100" placeholder="2021"></div>
+        <div><label for="v-odo">Odometer</label><input id="v-odo" type="number" min="0" placeholder="0"></div>
+      </div>
+      <div class="actions"><button class="btn primary" id="add-vehicle">Add vehicle</button></div>
+    </div>`;
+}
+
+function renderHistory() {
+  const list = state.inspections;
+  app.innerHTML = `
+    <h2>History</h2>
+    <p class="sub">${list.length} saved inspection${list.length === 1 ? "" : "s"}, newest first.</p>
+    ${list.length ? list.map(i => {
+      const v = state.vehicles.find(x => x.id === i.vehicleId);
+      return `
+      <div class="card">
+        <div class="item-head">
+          <div class="item-name">
+            <span class="plate">${esc(i.plate)}</span>
+            ${v ? ` <span style="color:var(--muted)">${esc(v.makeModel)}</span>` : ""}
+            <div class="hint">${fmtDate(i.date)} · ${esc(i.inspector || "unsigned")} · ${i.odometer ? Number(i.odometer).toLocaleString() + " km" : "no odometer"}</div>
+          </div>
+          <span class="pill ${i.result}">${i.result.toUpperCase()}</span>
+          <button class="btn small danger no-print" data-del-inspection="${i.id}">Delete</button>
+        </div>
+        ${i.defects.length ? `<div style="margin-top:10px">
+          ${i.defects.map(d => `<div class="defect">${esc(d.name)}<small>${esc(d.note || "no detail given")}</small></div>`).join("")}
+        </div>` : `<div class="hint" style="margin-top:10px">No defects recorded.</div>`}
+        ${i.notes ? `<div class="hint" style="margin-top:10px"><strong>Notes:</strong> ${esc(i.notes)}</div>` : ""}
+      </div>`;
+    }).join("") : `<div class="card"><div class="empty">No inspections saved yet.</div></div>`}
+    ${list.length ? `<div class="actions no-print">
+      <button class="btn" id="export">Export JSON</button>
+      <button class="btn" id="print">Print / PDF</button>
+    </div>` : ""}`;
+}
+
+/* ---------- events ---------- */
+
+document.getElementById("nav").addEventListener("click", e => {
+  const b = e.target.closest("button[data-view]");
+  if (!b) return;
+  view = b.dataset.view;
+  render();
+});
+
+app.addEventListener("click", e => {
+  const t = e.target;
+
+  const go = t.closest("[data-go]");
+  if (go) { view = go.dataset.go; return render(); }
+
+  const mark = t.closest("[data-mark]");
+  if (mark) {
+    const id = mark.dataset.mark, v = mark.dataset.v;
+    const cur = draft.results[id];
+    if (cur && cur.status === v) delete draft.results[id];
+    else draft.results[id] = { status: v, note: cur ? cur.note : "" };
+    return render();
+  }
+
+  if (t.id === "add-vehicle") return addVehicle();
+  if (t.id === "save-inspection") return saveInspection();
+  if (t.id === "mark-all-pass") {
+    ITEMS.forEach(i => { if (!draft.results[i.id]) draft.results[i.id] = { status: "pass", note: "" }; });
+    return render();
+  }
+  if (t.id === "discard") {
+    if (confirm("Discard this inspection?")) { draft = null; render(); }
+    return;
+  }
+  if (t.id === "export") return exportJSON();
+  if (t.id === "print") return window.print();
+
+  const dv = t.closest("[data-del-vehicle]");
+  if (dv) {
+    const v = state.vehicles.find(x => x.id === dv.dataset.delVehicle);
+    if (v && confirm(`Remove ${v.plate} from the fleet? Its saved inspections are kept.`)) {
+      state.vehicles = state.vehicles.filter(x => x.id !== v.id);
+      if (draft && draft.vehicleId === v.id) draft = null;
+      save(); render();
+    }
+    return;
+  }
+
+  const di = t.closest("[data-del-inspection]");
+  if (di) {
+    if (confirm("Delete this inspection record?")) {
+      state.inspections = state.inspections.filter(x => x.id !== di.dataset.delInspection);
+      save(); render();
+    }
+  }
+});
+
+app.addEventListener("input", e => {
+  const t = e.target;
+  if (!draft) return;
+  if (t.id === "f-inspector") draft.inspector = t.value;
+  else if (t.id === "f-date") draft.date = t.value;
+  else if (t.id === "f-odo") draft.odometer = t.value;
+  else if (t.id === "f-notes") draft.notes = t.value;
+  else if (t.dataset.note) {
+    const r = draft.results[t.dataset.note];
+    if (r) r.note = t.value;
+  }
+});
+
+app.addEventListener("change", e => {
+  if (e.target.id === "f-vehicle" && draft) {
+    draft.vehicleId = e.target.value;
+    const v = state.vehicles.find(x => x.id === draft.vehicleId);
+    if (v && v.odometer) draft.odometer = v.odometer;
+    render();
+  }
+});
+
+/* ---------- actions ---------- */
+
+function addVehicle() {
+  const plate = document.getElementById("v-plate").value.trim();
+  const makeModel = document.getElementById("v-model").value.trim();
+  const year = document.getElementById("v-year").value.trim();
+  const odometer = document.getElementById("v-odo").value.trim();
+  if (!plate) return toast("A plate number is required");
+  if (state.vehicles.some(v => v.plate.toLowerCase() === plate.toLowerCase())) return toast("That plate is already on the roster");
+  state.vehicles.push({ id: uid(), plate, makeModel: makeModel || "—", year: year ? Number(year) : "", odometer: odometer ? Number(odometer) : 0 });
+  save();
+  render();
+  toast(plate + " added");
+}
+
+function saveInspection() {
+  const v = state.vehicles.find(x => x.id === draft.vehicleId);
+  if (!v) return toast("Pick a vehicle");
+  if (!draft.inspector.trim()) return toast("Enter the inspector's name");
+
+  const unmarked = ITEMS.filter(i => !draft.results[i.id]);
+  if (unmarked.length) return toast(`${unmarked.length} item${unmarked.length === 1 ? "" : "s"} still unmarked`);
+
+  const defects = ITEMS
+    .filter(i => draft.results[i.id].status === "fail")
+    .map(i => ({ id: i.id, group: i.group, name: i.name, note: (draft.results[i.id].note || "").trim() }));
+
+  if (defects.some(d => !d.note)) return toast("Every failed item needs a description");
+
+  state.inspections.unshift({
+    id: draft.id,
+    vehicleId: v.id,
+    plate: v.plate,
+    inspector: draft.inspector.trim(),
+    date: draft.date,
+    odometer: draft.odometer ? Number(draft.odometer) : null,
+    notes: draft.notes.trim(),
+    results: draft.results,
+    defects,
+    result: defects.length ? "fail" : "pass",
+  });
+
+  if (draft.odometer) v.odometer = Number(draft.odometer);
+
+  save();
+  draft = null;
+  view = "history";
+  render();
+  toast(defects.length ? `Saved — ${defects.length} defect${defects.length === 1 ? "" : "s"} logged` : "Saved — vehicle passed");
+}
+
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "fleet-inspections-" + today() + ".json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+let toastTimer;
+function toast(msg) {
+  document.querySelectorAll(".toast").forEach(n => n.remove());
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.textContent = msg;
+  document.body.appendChild(el);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.remove(), 2600);
+}
+
+render();
+</script>
+</body>
+</html>
