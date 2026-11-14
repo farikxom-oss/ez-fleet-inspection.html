@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1A1813">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>EZ Fleet Baxış</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: one-column phone tool; sticky header with tabs; form as stacked sections; bottom sheet for zone damage */
+:root{
+  --bg:#F6F1E3; --surface:#FFFDF6; --fg:#1A1813; --muted:#6E6852; --line:#E2DAC3;
+  --accent:#FFC400; --on-accent:#1A1813; --ink:#1A1813; --on-ink:#F6F1E3;
+  --ok:#2F8A4B; --warn:#C27A00; --bad:#C8352B; --bad-soft:#F7D9D4; --ok-soft:#D8EEDD; --warn-soft:#FBE7C2;
+  --zone:#EDE5CF; --zone-line:#B9AE8E;
+  --f-display:"Bricolage Grotesque",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#14130F; --surface:#1E1C17; --fg:#F2ECDA; --muted:#A39B82; --line:#34302575;
+  --accent:#FFC400; --on-accent:#14130F; --ink:#FFC400; --on-ink:#14130F;
+  --ok:#5CC27C; --warn:#F0A830; --bad:#FF6B5E; --bad-soft:#4A1E1A; --ok-soft:#1B3A25; --warn-soft:#3F2F10;
+  --zone:#2A2720; --zone-line:#57503D; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#14130F; --surface:#1E1C17; --fg:#F2ECDA; --muted:#A39B82; --line:#34302575;
+  --accent:#FFC400; --on-accent:#14130F; --ink:#FFC400; --on-ink:#14130F;
+  --ok:#5CC27C; --warn:#F0A830; --bad:#FF6B5E; --bad-soft:#4A1E1A; --ok-soft:#1B3A25; --warn-soft:#3F2F10;
+  --zone:#2A2720; --zone-line:#57503D; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.45 var(--f-display);-webkit-tap-highlight-color:transparent}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--ink)}
+.wrap{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--ink);color:var(--on-ink)}
+header .wrap{padding-block:12px 0;display:grid;gap:10px}
+.brand{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.brand h1{margin:0;font-size:1.25rem;font-weight:800;letter-spacing:-.01em;text-wrap:balance}
+.brand h1 b{background:var(--accent);color:var(--on-accent);padding:0 6px;border-radius:4px;margin-right:6px}
+.lang{display:flex;border:1px solid currentColor;border-radius:999px;overflow:hidden;opacity:.9}
+.lang button{all:unset;cursor:pointer;padding:3px 10px;font-size:.8rem;font-weight:600}
+.lang button[aria-pressed="true"]{background:var(--on-ink);color:var(--ink)}
+.tabs{display:flex;gap:4px}
+.tabs button{all:unset;cursor:pointer;flex:1;text-align:center;padding:10px 0 11px;font-weight:600;border-bottom:3px solid transparent;opacity:.7}
+.tabs button[aria-selected="true"]{opacity:1;border-color:var(--accent)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.zone:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+main .wrap{padding-block:16px 120px;display:grid;gap:14px}
+section.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:12px;min-width:0}
+.card h2{margin:0;font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:380px){.grid2{grid-template-columns:1fr}}
+label.f{display:grid;gap:4px;font-size:.85rem;color:var(--muted);min-width:0}
+input,select,textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;min-width:0}
+textarea{min-height:76px;resize:vertical}
+.mono,input.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{all:unset;cursor:pointer;padding:8px 14px;border-radius:999px;border:1px solid var(--line);font-weight:600;font-size:.9rem}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+
+.fuel{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
+.fuel button{all:unset;cursor:pointer;height:34px;border-radius:6px;background:var(--zone);border:1px solid var(--zone-line)}
+.fuel button.on{background:var(--accent);border-color:var(--accent)}
+.fuel-row{display:flex;justify-content:space-between;font-size:.8rem;color:var(--muted)}
+.fuel-row b{color:var(--fg);font-family:var(--f-mono)}
+
+.prev{font-size:.85rem;background:var(--warn-soft);border-radius:10px;padding:10px 12px;display:grid;gap:2px}
+.prev b{font-family:var(--f-mono)}
+
+.car-wrap{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:420px){.car-wrap{grid-template-columns:1fr}.car-wrap svg{max-width:200px;margin:0 auto}}
+svg.car{width:100%;height:auto;display:block}
+.zone{fill:var(--zone);stroke:var(--zone-line);stroke-width:1.5;cursor:pointer;transition:fill .15s}
+.zone.glass{fill:var(--bg)}
+.zone.d-S{fill:var(--warn-soft);stroke:var(--warn)}
+.zone.d-D{fill:var(--bad-soft);stroke:var(--bad)}
+.zone.d-B{fill:var(--bad);stroke:var(--bad)}
+.zone.d-P{fill:var(--warn-soft);stroke:var(--warn);stroke-dasharray:4 3}
+.zone.new{stroke-width:3.5}
+.zlabel{font:700 13px var(--f-mono);fill:var(--fg);pointer-events:none;text-anchor:middle;dominant-baseline:central}
+.legend{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:.78rem;color:var(--muted)}
+.legend span{display:inline-flex;gap:5px;align-items:center}
+.legend i{width:14px;height:14px;border-radius:3px;border:1.5px solid}
+.dmg-list{display:grid;gap:6px;font-size:.9rem;margin:0;padding:0;list-style:none}
+.dmg-list li{display:flex;gap:8px;align-items:baseline;justify-content:space-between;border-bottom:1px dashed var(--line);padding-bottom:6px}
+.dmg-list .empty{color:var(--muted);border:0}
+.pill{font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.pill.S,.pill.P{background:var(--warn-soft);color:var(--warn)}
+.pill.D,.pill.B,.pill.new{background:var(--bad-soft);color:var(--bad)}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.type{background:var(--zone);color:var(--fg)}
+
+.check{display:grid;gap:0}
+.check .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.check .row:last-child{border:0}
+.check .row span{min-width:0}
+.tri{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex-shrink:0}
+.tri button{all:unset;cursor:pointer;padding:6px 10px;font-size:.8rem;font-weight:700;color:var(--muted)}
+.tri button+button{border-left:1px solid var(--line)}
+.tri button.v-ok[aria-pressed="true"]{background:var(--ok);color:#fff}
+.tri button.v-bad[aria-pressed="true"]{background:var(--bad);color:#fff}
+.tri button.v-na[aria-pressed="true"]{background:var(--muted);color:var(--bg)}
+
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.photos figure{margin:0;position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--zone);max-width:100%}
+.photos img{width:100%;height:100%;object-fit:cover}
+.photos .x{all:unset;cursor:pointer;position:absolute;top:4px;right:4px;background:#000a;color:#fff;width:24px;height:24px;border-radius:50%;text-align:center;line-height:24px;font-size:14px}
+.addph{display:grid;place-items:center;aspect-ratio:1;border:2px dashed var(--zone-line);border-radius:10px;cursor:pointer;color:var(--muted);font-weight:600;font-size:.85rem;text-align:center;padding:6px}
+.addph input{display:none}
+
+.sig{position:relative;border:1px dashed var(--zone-line);border-radius:10px;background:var(--bg);touch-action:none}
+.sig canvas{display:block;width:100%;height:150px}
+.sig .clr{position:absolute;right:8px;top:8px}
+
+.btn{all:unset;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:12px 16px;border-radius:12px;font-weight:700;text-align:center}
+.btn.primary{background:var(--accent);color:var(--on-accent)}
+.btn.ghost{border:1px solid var(--line);color:var(--fg)}
+.btn.sm{padding:6px 10px;font-size:.8rem;border-radius:8px}
+.btn.danger{color:var(--bad);border:1px solid var(--bad)}
+.savebar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.savebar .wrap{padding-block:10px;display:flex;gap:10px;align-items:center}
+.savebar .msg{flex:1;font-size:.85rem;color:var(--muted);min-width:0}
+.savebar .msg.err{color:var(--bad);font-weight:600}
+
+.hist{display:grid;gap:10px}
+.hcard{all:unset;cursor:pointer;display:grid;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.hcard .top{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.hcard .plate{font:600 1.05rem var(--f-mono)}
+.hcard .meta{font-size:.82rem;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap}
+.hcard .pills{display:flex;gap:6px;flex-wrap:wrap}
+.filter{display:flex;gap:8px}
+.empty-state{text-align:center;color:var(--muted);padding:30px 10px}
+
+.sheet-bg{position:fixed;inset:0;background:#0008;z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--surface);width:100%;max-width:640px;border-radius:18px 18px 0 0;max-height:88%;overflow:auto;padding:16px max(16px,env(safe-area-inset-left,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-right,0px));display:grid;gap:12px}
+.sheet h3{margin:0;font-size:1.15rem}
+.sheet .row{display:flex;gap:8px;flex-wrap:wrap}
+pre.report{white-space:pre-wrap;font:13px/1.5 var(--f-mono);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;margin:0;overflow-x:auto}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--on-ink);padding:10px 16px;border-radius:999px;font-weight:600;z-index:30;font-size:.9rem}
+.sample{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--warn)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <h1><b>EZ</b><span data-i18n="title">Avto baxış</span></h1>
+      <div class="lang" role="group" aria-label="Language">
+        <button id="lang-az" aria-pressed="true">AZ</button>
+        <button id="lang-ru" aria-pressed="false">RU</button>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button id="tab-new" role="tab" aria-selected="true" data-i18n="tabNew">Yeni baxış</button>
+      <button id="tab-hist" role="tab" aria-selected="false"><span data-i18n="tabHist">Tarixçə</span> <span id="hist-count"></span></button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap" id="view-new">
+    <section class="card">
+      <h2 data-i18n="sType">Baxış növü</h2>
+      <div class="seg" id="type-seg">
+        <button data-v="out" aria-pressed="true" data-i18n="tOut">Təhvil (çıxış)</button>
+        <button data-v="in" aria-pressed="false" data-i18n="tIn">Qəbul (qayıdış)</button>
+        <button data-v="check" aria-pressed="false" data-i18n="tCheck">Plan yoxlama</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 data-i18n="sCar">Maşın</h2>
+      <div class="grid2">
+        <label class="f"><span data-i18n="plate">Nömrə</span>
+          <input id="f-plate" class="mono" list="plates" placeholder="77-PL-413" autocomplete="off" autocapitalize="characters">
+        </label>
+        <label class="f"><span data-i18n="model">Model</span>
+          <input id="f-model" list="models" placeholder="Hyundai Accent">
+        </label>
+        <label class="f"><span data-i18n="km">Yürüş, km</span>
+          <input id="f-km" class="mono" inputmode="numeric" placeholder="45 230">
+        </label>
+        <label class="f"><span data-i18n="when">Tarix, saat</span>
+          <input id="f-date" type="datetime-local">
+        </label>
+        <label class="f"><span data-i18n="client">Müştəri / sürücü</span>
+          <input id="f-client" placeholder="Rentalcars · J. Smith">
+        </label>
+        <label class="f"><span data-i18n="inspector">Baxışı edən</span>
+          <input id="f-insp" placeholder="Farid">
+        </label>
+      </div>
+      <datalist id="plates"></datalist>
+      <datalist id="models"><option value="Hyundai Accent"><option value="Hyundai Elantra"><option value="Hyundai Tucson"><option value="Kia Rio"><option value="Toyota Corolla"></datalist>
+      <div class="prev" id="prev" hidden></div>
+    </section>
+
+    <section class="card">
+      <h2><span data-i18n="sFuel">Yanacaq</span></h2>
+      <div class="fuel" id="fuel"></div>
+      <div class="fuel-row"><span>E</span><b id="fuel-v">8/8</b><span>F</span></div>
+    </section>
+
+    <section class="card">
+      <h2><span data-i18n="sBody">Kuzov zədələri</span><span data-i18n="tapHint">zonaya toxun</span></h2>
+      <div class="car-wrap">
+        <svg class="car" id="car" viewBox="0 0 200 372" role="img" aria-label="Car diagram"></svg>
+        <div style="display:grid;gap:10px;min-width:0">
+          <div class="legend" id="legend"></div>
+          <ul class="dmg-list" id="dmg-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 data-i18n="sCheck">Yoxlama siyahısı</h2>
+      <div class="check" id="check"></div>
+    </section>
+
+    <section class="card">
+      <h2><span data-i18n="sPhotos">Fotolar</span><span id="ph-count">0</span></h2>
+      <div class="photos" id="photos">
+        <label class="addph" id="addph"><span data-i18n="addPhoto">+ Foto çək / seç</span>
+          <input id="f-photo" type="file" accept="image/*" capture="environment" multiple>
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 data-i18n="sNotes">Qeyd</h2>
+      <textarea id="f-notes" data-i18n-ph="notesPh" placeholder="Salonda ləkə, açar 2 ədəd, ..."></textarea>
+    </section>
+
+    <section class="card">
+      <h2 data-i18n="sSig">Müştəri imzası</h2>
+      <div class="sig"><canvas id="sig"></canvas><button class="btn ghost sm clr" id="sig-clr" data-i18n="clear">Təmizlə</button></div>
+    </section>
+  </div>
+
+  <div class="wrap" id="view-hist" hidden>
+    <div class="filter">
+      <input id="h-q" class="mono" data-i18n-ph="searchPh" placeholder="Nömrə ilə axtar">
+      <button class="btn ghost sm" id="export" data-i18n="exportJson">JSON</button>
+    </div>
+    <div class="hist" id="hist"></div>
+  </div>
+</main>
+
+<div class="savebar" id="savebar">
+  <div class="wrap">
+    <div class="msg" id="save-msg" data-i18n="draftNote">Qaralama avtomatik saxlanılır</div>
+    <button class="btn ghost" id="reset" data-i18n="reset">Sıfırla</button>
+    <button class="btn primary" id="save" data-i18n="save">Saxla</button>
+  </div>
+</div>
+
+<div class="sheet-bg" id="sheet-bg" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+'use strict';
+// ---------- i18n ----------
+const T = {
+  az:{title:'Avto baxış',tabNew:'Yeni baxış',tabHist:'Tarixçə',sType:'Baxış növü',tOut:'Təhvil (çıxış)',tIn:'Qəbul (qayıdış)',tCheck:'Plan yoxlama',
+    sCar:'Maşın',plate:'Nömrə',model:'Model',km:'Yürüş, km',when:'Tarix, saat',client:'Müştəri / sürücü',inspector:'Baxışı edən',
+    sFuel:'Yanacaq',sBody:'Kuzov zədələri',tapHint:'zonaya toxun',sCheck:'Yoxlama siyahısı',sPhotos:'Fotolar',addPhoto:'+ Foto çək / seç',
+    sNotes:'Qeyd',notesPh:'Salonda ləkə, açar 2 ədəd, ...',sSig:'Müştəri imzası',clear:'Təmizlə',searchPh:'Nömrə ilə axtar',exportJson:'JSON',
+    draftNote:'Qaralama avtomatik saxlanılır',reset:'Sıfırla',save:'Saxla',
+    S:'Cızıq',D:'Əzik',B:'Qırıq / çat',P:'Boya / rəng',none:'Zədə yoxdur',noDmg:'Zədə qeyd olunmayıb',newDmg:'YENİ',
+    ok:'OK',bad:'Problem',na:'—',
+    prevTitle:'Son baxış',prevKm:'km',prevDriven:'Yol gedib',prevFuel:'yanacaq',
+    errPlate:'Nömrəni yaz',errKm:'Yürüşü (km) yaz',errKmLow:'Km əvvəlkindən azdır',saved:'Saxlanıldı',
+    noHist:'Hələ baxış yoxdur. «Yeni baxış» tabında doldur və «Saxla» bas.',
+    copy:'Hesabatı kopyala',copied:'Kopyalandı',del:'Sil',delSure:'Silinsin? Bir də bas',close:'Bağla',edit:'Kopya ilə yeni baxış',
+    resetSure:'Forma təmizlənsin? Bir də bas',photos:'foto',problems:'Problemlər',damages:'Zədələr',newDamages:'Yeni zədələr',
+    note:'Qeyd',fuel:'Yanacaq',sample:'Nümunə',noteFor:'Qeyd (istəyə görə)',exportFail:'Yükləmə bu baxış pəncərəsində bloklanıb — faylı telefonda birbaşa aç',
+    signed:'İmza var',zoneTitle:'Zona',reportHead:'EZ GROUP · Avto baxış',type:'Növ',
+    zones:{fb:'Ön bamper',hood:'Kapot',ws:'Ön şüşə',roof:'Dam',rg:'Arxa şüşə',trunk:'Baqaj',rb:'Arxa bamper',
+      flf:'Ön sol qanad',frf:'Ön sağ qanad',fld:'Ön sol qapı',frd:'Ön sağ qapı',rld:'Arxa sol qapı',rrd:'Arxa sağ qapı',
+      rlq:'Arxa sol qanad',rrq:'Arxa sağ qanad',ml:'Sol güzgü',mr:'Sağ güzgü',wfl:'Ön sol təkər',wfr:'Ön sağ təkər',wrl:'Arxa sol təkər',wrr:'Arxa sağ təkər'},
+    checks:{lights:'Faralar / stop / dönmə',tyres:'Təkərlər (protektor, təzyiq)',spare:'Ehtiyat təkər, domkrat',dash:'Paneldə xəta lampası yoxdur',
+      ac:'Kondisioner',interior:'Salon təmizliyi',exterior:'Kuzov təmizliyi',docs:'Texpasport',ins:'Sığorta (İcbari / KASKO)',poa:'Etibarnamə',
+      kit:'Aptek, yanğınsöndürən, üçbucaq',keys:'Açar(lar)'}},
+  ru:{title:'Осмотр авто',tabNew:'Новый осмотр',tabHist:'История',sType:'Тип осмотра',tOut:'Выдача',tIn:'Приём (возврат)',tCheck:'Плановый',
+    sCar:'Машина',plate:'Номер',model:'Модель',km:'Пробег, км',when:'Дата, время',client:'Клиент / водитель',inspector:'Осматривал',
+    sFuel:'Топливо',sBody:'Повреждения кузова',tapHint:'нажми на зону',sCheck:'Чек-лист',sPhotos:'Фото',addPhoto:'+ Снять / выбрать фото',
+    sNotes:'Заметка',notesPh:'Пятно в салоне, ключей 2 шт, ...',sSig:'Подпись клиента',clear:'Очистить',searchPh:'Поиск по номеру',exportJson:'JSON',
+    draftNote:'Черновик сохраняется сам',reset:'Сброс',save:'Сохранить',
+    S:'Царапина',D:'Вмятина',B:'Разбито / трещина',P:'Краска / скол',none:'Без повреждений',noDmg:'Повреждений не отмечено',newDmg:'НОВОЕ',
+    ok:'OK',bad:'Проблема',na:'—',
+    prevTitle:'Прошлый осмотр',prevKm:'км',prevDriven:'Проехал',prevFuel:'топливо',
+    errPlate:'Впиши номер',errKm:'Впиши пробег (км)',errKmLow:'Пробег меньше прошлого',saved:'Сохранено',
+    noHist:'Осмотров пока нет. Заполни вкладку «Новый осмотр» и нажми «Сохранить».',
+    copy:'Скопировать отчёт',copied:'Скопировано',del:'Удалить',delSure:'Удалить? Нажми ещё раз',close:'Закрыть',edit:'Новый осмотр на основе',
+    resetSure:'Очистить форму? Нажми ещё раз',photos:'фото',problems:'Проблемы',damages:'Повреждения',newDamages:'Новые повреждения',
+    note:'Заметка',fuel:'Топливо',sample:'Пример',noteFor:'Комментарий (по желанию)',exportFail:'Скачивание заблокировано в этом окне — открой файл на телефоне напрямую',
+    signed:'Подписано',zoneTitle:'Зона',reportHead:'EZ GROUP · Осмотр авто',type:'Тип',
+    zones:{fb:'Передний бампер',hood:'Капот',ws:'Лобовое стекло',roof:'Крыша',rg:'Заднее стекло',trunk:'Багажник',rb:'Задний бампер',
+      flf:'Переднее левое крыло',frf:'Переднее правое крыло',fld:'Передняя левая дверь',frd:'Передняя правая дверь',rld:'Задняя левая дверь',rrd:'Задняя правая дверь',
+      rlq:'Заднее левое крыло',rrq:'Заднее правое крыло',ml:'Левое зеркало',mr:'Правое зеркало',wfl:'Переднее левое колесо',wfr:'Переднее правое колесо',wrl:'Заднее левое колесо',wrr:'Заднее правое колесо'},
+    checks:{lights:'Фары / стопы / поворотники',tyres:'Шины (протектор, давление)',spare:'Запаска, домкрат',dash:'Нет ошибок на панели',
+      ac:'Кондиционер',interior:'Чистота салона',exterior:'Чистота кузова',docs:'Техпаспорт',ins:'Страховка (İcbari / КАСКО)',poa:'Доверенность',
+      kit:'Аптечка, огнетушитель, знак',keys:'Ключ(и)'}}
+};
+let lang = 'az';
+const t = k => T[lang][k] ?? k;
+
+// ---------- storage (IndexedDB with memory fallback) ----------
+const mem = [];
+let db = null;
+function openDB(){
+  return new Promise(res => {
+    try{
+      const r = indexedDB.open('ez-fleet-inspection',1);
+      r.onupgradeneeded = () => r.result.createObjectStore('insp',{keyPath:'id'});
+      r.onsuccess = () => { db = r.result; res(); };
+      r.onerror = () => res();
+    }catch(e){ res(); }
+  });
+}
+function tx(mode){ return db.transaction('insp',mode).objectStore('insp'); }
+function allRecs(){
+  if(!db) return Promise.resolve(mem.slice());
+  return new Promise(res => { try{ const r = tx('readonly').getAll(); r.onsuccess = () => res(r.result||[]); r.onerror = () => res(mem.slice()); }catch(e){ res(mem.slice()); } });
+}
+function putRec(rec){
+  const i = mem.findIndex(r => r.id===rec.id); if(i>=0) mem[i]=rec; else mem.push(rec);
+  if(!db) return Promise.resolve();
+  return new Promise(res => { try{ const r = tx('readwrite').put(rec); r.onsuccess = r.onerror = () => res(); }catch(e){ res(); } });
+}
+function delRec(id){
+  const i = mem.findIndex(r => r.id===id); if(i>=0) mem.splice(i,1);
+  if(!db) return Promise.resolve();
+  return new Promise(res => { try{ const r = tx('readwrite').delete(id); r.onsuccess = r.onerror = () => res(); }catch(e){ res(); } });
+}
+const ls = {
+  get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+};
+
+// ---------- fleet seed ----------
+const FLEET = [
+  ['77-PL-413','Hyundai Accent'],['77-PN-462','Hyundai Accent'],['77-PN-673','Hyundai Accent'],['77-PL-213','Hyundai Accent'],
+  ['77-PR-769','Hyundai Accent'],['77-PR-869','Hyundai Accent'],['77-PR-468','Hyundai Accent']
+];
+
+// ---------- car zones ----------
+const ZONES = [
+  ['fb','rect',{x:48,y:6,width:104,height:24,rx:11}],
+  ['hood','rect',{x:56,y:32,width:88,height:66,rx:6}],
+  ['ws','rect',{x:60,y:100,width:80,height:30,rx:6},true],
+  ['roof','rect',{x:60,y:132,width:80,height:104,rx:4}],
+  ['rg','rect',{x:60,y:238,width:80,height:26,rx:6},true],
+  ['trunk','rect',{x:56,y:266,width:88,height:66,rx:6}],
+  ['rb','rect',{x:48,y:334,width:104,height:24,rx:11}],
+  ['flf','rect',{x:32,y:32,width:22,height:66,rx:6}],
+  ['frf','rect',{x:146,y:32,width:22,height:66,rx:6}],
+  ['fld','rect',{x:32,y:100,width:26,height:66,rx:4}],
+  ['frd','rect',{x:142,y:100,width:26,height:66,rx:4}],
+  ['rld','rect',{x:32,y:168,width:26,height:66,rx:4}],
+  ['rrd','rect',{x:142,y:168,width:26,height:66,rx:4}],
+  ['rlq','rect',{x:32,y:236,width:22,height:96,rx:6}],
+  ['rrq','rect',{x:146,y:236,width:22,height:96,rx:6}],
+  ['ml','rect',{x:8,y:104,width:22,height:16,rx:5}],
+  ['mr','rect',{x:170,y:104,width:22,height:16,rx:5}],
+  ['wfl','rect',{x:16,y:44,width:14,height:42,rx:5}],
+  ['wfr','rect',{x:170,y:44,width:14,height:42,rx:5}],
+  ['wrl','rect',{x:16,y:268,width:14,height:42,rx:5}],
+  ['wrr','rect',{x:170,y:268,width:14,height:42,rx:5}]
+];
+const ZONE_IDS = ZONES.map(z=>z[0]);
+const DTYPES = ['S','D','B','P'];
+const CHECKS = ['lights','tyres','spare','dash','ac','interior','exterior','docs','ins','poa','kit','keys'];
+
+// ---------- state ----------
+function blank(){
+  return {id:null,type:'out',plate:'',model:'',km:'',date:nowLocal(),client:'',insp:'',fuel:8,dmg:{},checks:Object.fromEntries(CHECKS.map(c=>[c,'ok'])),photos:[],notes:'',sig:null};
+}
+let S = blank();
+let recs = [];
+function nowLocal(){ const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,16); }
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtKm = n => (n===''||n==null||isNaN(n)) ? '—' : Number(n).toLocaleString('ru-RU').replace(/,/g,' ');
+const normPlate = p => String(p||'').toUpperCase().replace(/\s+/g,'').replace(/^(\d{2})-?([A-Z]{2})-?(\d{3})$/,'$1-$2-$3');
+const fmtDate = s => s ? s.replace('T',' ') : '';
+
+// ---------- toast ----------
+let toastT;
+function toast(msg){ const el=$('toast'); el.textContent=msg; el.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>el.hidden=true,1800); }
+
+// ---------- i18n apply ----------
+function applyLang(){
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-i18n]').forEach(el=>{ el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el=>{ el.placeholder = t(el.dataset.i18nPh); });
+  $('lang-az').setAttribute('aria-pressed',lang==='az'); $('lang-ru').setAttribute('aria-pressed',lang==='ru');
+  renderLegend(); renderChecks(); renderDmgList(); renderPrev(); renderHist();
+}
+
+// ---------- form binding ----------
+const FIELDS = {plate:'f-plate',model:'f-model',km:'f-km',date:'f-date',client:'f-client',insp:'f-insp',notes:'f-notes'};
+function fillForm(){
+  for(const [k,id] of Object.entries(FIELDS)) $(id).value = S[k] ?? '';
+  document.querySelectorAll('#type-seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.type));
+  renderFuel(); renderCar(); renderDmgList(); renderChecks(); renderPhotos(); loadSig(); renderPrev();
+}
+for(const [k,id] of Object.entries(FIELDS)){
+  $(id).addEventListener('input',()=>{
+    S[k] = $(id).value;
+    if(k==='plate'){
+      const p = normPlate(S.plate);
+      const m = (FLEET.find(f=>f[0]===p)||[])[1] || recs.find(r=>r.plate===p && r.model)?.model;
+      if(m && !S.model){ S.model = m; $('f-model').value = m; }
+      renderPrev(); renderCar(); renderDmgList();
+    }
+    if(k==='km') renderPrev();
+    saveDraft();
+  });
+}
+$('f-plate').addEventListener('blur',()=>{ S.plate = normPlate(S.plate); $('f-plate').value=S.plate; renderPrev(); renderCar(); renderDmgList(); saveDraft(); });
+$('type-seg').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return; S.type=b.dataset.v;
+  document.querySelectorAll('#type-seg button').forEach(x=>x.setAttribute('aria-pressed',x===b)); saveDraft();
+});
+
+// ---------- fuel ----------
+function renderFuel(){
+  const el=$('fuel'); el.innerHTML='';
+  for(let i=1;i<=8;i++){
+    const b=document.createElement('button'); b.className = i<=S.fuel?'on':''; b.setAttribute('aria-label',i+'/8');
+    b.onclick=()=>{ S.fuel = (S.fuel===i && i===1) ? 0 : i; renderFuel(); renderPrev(); saveDraft(); };
+    el.appendChild(b);
+  }
+  $('fuel-v').textContent = S.fuel+'/8';
+}
+
+// ---------- previous inspection for plate ----------
+function prevFor(plate, excludeId){
+  const p = normPlate(plate); if(!p) return null;
+  return recs.filter(r=>r.plate===p && r.id!==excludeId).sort((a,b)=>b.date.localeCompare(a.date))[0] || null;
+}
+function newDamages(cur, prev){
+  if(!prev) return [];
+  return Object.keys(cur.dmg).filter(z => cur.dmg[z]?.t && !(prev.dmg[z]?.t));
+}
+function renderPrev(){
+  const el=$('prev'); const p=prevFor(S.plate,S.id);
+  if(!p){ el.hidden=true; return; }
+  const km = parseInt(String(S.km).replace(/\D/g,''),10);
+  const driven = !isNaN(km) && p.km!=='' ? km - Number(p.km) : null;
+  const typeName = {out:t('tOut'),in:t('tIn'),check:t('tCheck')}[p.type];
+  el.innerHTML = `<span><b>${t('prevTitle')}</b> · ${esc(fmtDate(p.date))} · ${esc(typeName)}</span>
+    <span>${fmtKm(p.km)} ${t('prevKm')} · ${t('prevFuel')} ${p.fuel}/8 · ${t('damages')}: ${Object.keys(p.dmg).length}</span>
+    ${driven!=null ? `<span>${t('prevDriven')}: <b>${driven>=0?'+':''}${fmtKm(driven)} ${t('prevKm')}</b>${S.fuel!==p.fuel?` · ${t('prevFuel')} ${p.fuel}/8 → ${S.fuel}/8`:''}</span>`:''}`;
+  el.hidden=false;
+}
+
+// ---------- car diagram ----------
+const SVGNS='http://www.w3.org/2000/svg';
+function renderCar(){
+  const svg=$('car'); svg.innerHTML='';
+  const prev = prevFor(S.plate,S.id);
+  const fresh = new Set(newDamages(S,prev));
+  for(const [id,shape,attrs,glass] of ZONES){
+    const el=document.createElementNS(SVGNS,shape);
+    for(const [k,v] of Object.entries(attrs)) el.setAttribute(k,v);
+    const d=S.dmg[id]?.t;
+    el.setAttribute('class','zone'+(glass?' glass':'')+(d?' d-'+d:'')+(fresh.has(id)?' new':''));
+    el.setAttribute('tabindex','0'); el.setAttribute('role','button');
+    el.setAttribute('aria-label',T[lang].zones[id]+(d?': '+t(d):''));
+    el.addEventListener('click',()=>openZone(id));
+    el.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openZone(id);} });
+    svg.appendChild(el);
+    if(d){
+      const tx=document.createElementNS(SVGNS,'text'); tx.setAttribute('class','zlabel');
+      tx.setAttribute('x',attrs.x+attrs.width/2); tx.setAttribute('y',attrs.y+attrs.height/2); tx.textContent=d;
+      if(d==='B') tx.style.fill='#fff';
+      svg.appendChild(tx);
+    }
+  }
+}
+function renderLegend(){
+  $('legend').innerHTML = DTYPES.map(d=>{
+    const st = {S:'background:var(--warn-soft);border-color:var(--warn)',D:'background:var(--bad-soft);border-color:var(--bad)',B:'background:var(--bad);border-color:var(--bad)',P:'background:var(--warn-soft);border-color:var(--warn);border-style:dashed'}[d];
+    return `<span><i style="${st}"></i>${d} · ${t(d)}</span>`;
+  }).join('');
+}
+function renderDmgList(){
+  const prev = prevFor(S.plate,S.id); const fresh=new Set(newDamages(S,prev));
+  const ids = ZONE_IDS.filter(z=>S.dmg[z]?.t);
+  $('dmg-list').innerHTML = ids.length ? ids.map(z=>`<li><span>${esc(T[lang].zones[z])}${S.dmg[z].n?` <small style="color:var(--muted)">— ${esc(S.dmg[z].n)}</small>`:''}</span>
+    <span style="display:flex;gap:4px">${fresh.has(z)?`<span class="pill new">${t('newDmg')}</span>`:''}<span class="pill ${S.dmg[z].t}">${t(S.dmg[z].t)}</span></span></li>`).join('')
+    : `<li class="empty">${t('noDmg')}</li>`;
+}
+function openZone(id){
+  const cur=S.dmg[id]||{};
+  openSheet(`<h3>${esc(T[lang].zones[id])}</h3>
+    <div class="seg" id="z-seg">${DTYPES.map(d=>`<button data-v="${d}" aria-pressed="${cur.t===d}">${d} · ${esc(t(d))}</button>`).join('')}
+      <button data-v="" aria-pressed="${!cur.t}">${esc(t('none'))}</button></div>
+    <label class="f"><span>${esc(t('noteFor'))}</span><input id="z-note" value="${esc(cur.n||'')}" placeholder="10 sm, sol tərəf"></label>
+    <div class="row"><button class="btn primary" id="z-ok" style="flex:1">OK</button></div>`);
+  let sel=cur.t||'';
+  $('z-seg').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; sel=b.dataset.v; $('z-seg').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b)); });
+  $('z-ok').onclick=()=>{
+    if(sel) S.dmg[id]={t:sel,n:$('z-note').value.trim()}; else delete S.dmg[id];
+    closeSheet(); renderCar(); renderDmgList(); saveDraft();
+  };
+}
+
+// ---------- checklist ----------
+function renderChecks(){
+  $('check').innerHTML = CHECKS.map(c=>`<div class="row"><span>${esc(T[lang].checks[c])}</span>
+    <span class="tri" data-c="${c}">
+      <button class="v-ok" data-v="ok" aria-pressed="${S.checks[c]==='ok'}">${t('ok')}</button>
+      <button class="v-bad" data-v="bad" aria-pressed="${S.checks[c]==='bad'}">✕</button>
+      <button class="v-na" data-v="na" aria-pressed="${S.checks[c]==='na'}">${t('na')}</button>
+    </span></div>`).join('');
+}
+$('check').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return; const c=b.parentElement.dataset.c;
+  S.checks[c]=b.dataset.v; b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b)); saveDraft();
+});
+
+// ---------- photos ----------
+function renderPhotos(){
+  const box=$('photos'); box.querySelectorAll('figure').forEach(f=>f.remove());
+  S.photos.forEach((src,i)=>{
+    const f=document.createElement('figure');
+    f.innerHTML=`<img alt="" src="${src}"><button class="x" aria-label="${esc(t('del'))}">×</button>`;
+    f.querySelector('.x').onclick=()=>{ S.photos.splice(i,1); renderPhotos(); saveDraft(); };
+    box.insertBefore(f,$('addph'));
+  });
+  $('ph-count').textContent=S.photos.length;
+}
+function shrink(file){
+  return new Promise(res=>{
+    const fr=new FileReader();
+    fr.onload=()=>{ const img=new Image(); img.onload=()=>{
+      const m=1280, k=Math.min(1,m/Math.max(img.width,img.height));
+      const c=document.createElement('canvas'); c.width=Math.round(img.width*k); c.height=Math.round(img.height*k);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height); res(c.toDataURL('image/jpeg',0.72));
+    }; img.onerror=()=>res(null); img.src=fr.result; };
+    fr.onerror=()=>res(null); fr.readAsDataURL(file);
+  });
+}
+$('f-photo').addEventListener('change',async e=>{
+  for(const f of e.target.files){ const d=await shrink(f); if(d) S.photos.push(d); }
+  e.target.value=''; renderPhotos(); saveDraft();
+});
+
+// ---------- signature ----------
+const cv=$('sig'), cx=cv.getContext('2d'); let drawing=false, sigDirty=false;
+function sizeSig(){
+  const r=cv.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
+  cv.width=Math.max(1,r.width*dpr); cv.height=150*dpr; cx.setTransform(dpr,0,0,dpr,0,0);
+  cx.lineWidth=2.2; cx.lineCap='round'; cx.lineJoin='round';
+  cx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--fg').trim()||'#000';
+}
+function loadSig(){
+  sizeSig(); cx.clearRect(0,0,cv.width,cv.height);
+  if(S.sig){ const img=new Image(); img.onload=()=>cx.drawImage(img,0,0,cv.getBoundingClientRect().width,150); img.src=S.sig; }
+}
+const pt=e=>{ const r=cv.getBoundingClientRect(); return [e.clientX-r.left,e.clientY-r.top]; };
+cv.addEventListener('pointerdown',e=>{ drawing=true; cv.setPointerCapture(e.pointerId); const [x,y]=pt(e); cx.beginPath(); cx.moveTo(x,y); });
+cv.addEventListener('pointermove',e=>{ if(!drawing) return; const [x,y]=pt(e); cx.lineTo(x,y); cx.stroke(); sigDirty=true; });
+const endSig=()=>{ if(!drawing) return; drawing=false; if(sigDirty){ S.sig=cv.toDataURL('image/png'); saveDraft(); } };
+cv.addEventListener('pointerup',endSig); cv.addEventListener('pointercancel',endSig);
+$('sig-clr').onclick=()=>{ S.sig=null; sigDirty=false; cx.clearRect(0,0,cv.width,cv.height); saveDraft(); };
+let rsT; window.addEventListener('resize',()=>{ clearTimeout(rsT); rsT=setTimeout(loadSig,150); });
+
+// ---------- draft ----------
+let draftT;
+function saveDraft(){ clearTimeout(draftT); draftT=setTimeout(()=>{ const d={...S,photos:[]}; ls.set('ezfi-draft',d); },300);
+  $('save-msg').classList.remove('err'); $('save-msg').textContent=t('draftNote'); }
+
+// ---------- save ----------
+function validate(){
+  S.plate=normPlate(S.plate); $('f-plate').value=S.plate;
+  if(!S.plate) return t('errPlate');
+  const km=parseInt(String(S.km).replace(/\D/g,''),10);
+  if(isNaN(km)) return t('errKm');
+  S.km=km;
+  return null;
+}
+$('save').onclick=async()=>{
+  const err=validate();
+  if(err){ $('save-msg').textContent=err; $('save-msg').classList.add('err'); return; }
+  const p=prevFor(S.plate,S.id);
+  if(p && Number(p.km)>S.km && !$('save').dataset.force){
+    $('save-msg').textContent=`${t('errKmLow')} (${fmtKm(p.km)}) — ${t('save')}?`; $('save-msg').classList.add('err'); $('save').dataset.force='1'; return;
+  }
+  delete $('save').dataset.force;
+  const rec={...S,id:S.id||('i'+Date.now().toString(36)),savedAt:new Date().toISOString(),sample:false};
+  await putRec(rec); recs=await allRecs();
+  const keep={client:'',insp:S.insp};
+  S=blank(); S.insp=keep.insp; ls.set('ezfi-draft',null); fillForm(); renderHist();
+  toast(t('saved')); openRecord(rec.id);
+};
+$('reset').onclick=()=>{
+  if(!$('reset').dataset.sure){ $('reset').dataset.sure='1'; $('save-msg').textContent=t('resetSure'); setTimeout(()=>delete $('reset').dataset.sure,3000); return; }
+  delete $('reset').dataset.sure; const insp=S.insp; S=blank(); S.insp=insp; ls.set('ezfi-draft',null); fillForm(); saveDraft();
+};
+
+// ---------- report text ----------
+function reportText(r){
+  const L=T[lang]; const prev=recs.filter(x=>x.plate===r.plate && x.date<r.date).sort((a,b)=>b.date.localeCompare(a.date))[0];
+  const fresh=newDamages(r,prev||null);
+  const typeName={out:t('tOut'),in:t('tIn'),check:t('tCheck')}[r.type];
+  const lines=[L.reportHead,`${t('type')}: ${typeName}`,`${r.plate}${r.model?' · '+r.model:''}`,`${t('when')}: ${fmtDate(r.date)}`,
+    `${t('km')}: ${fmtKm(r.km)}${prev&&prev.km!==''?` (${r.km-prev.km>=0?'+':''}${fmtKm(r.km-prev.km)})`:''}`,`${t('fuel')}: ${r.fuel}/8`];
+  if(r.client) lines.push(`${t('client')}: ${r.client}`);
+  if(r.insp) lines.push(`${t('inspector')}: ${r.insp}`);
+  const dz=ZONE_IDS.filter(z=>r.dmg[z]?.t);
+  lines.push('',`${t('damages')}:`);
+  lines.push(...(dz.length? dz.map(z=>`• ${L.zones[z]} — ${t(r.dmg[z].t)}${r.dmg[z].n?` (${r.dmg[z].n})`:''}${fresh.includes(z)?` [${t('newDmg')}]`:''}`):['• '+t('noDmg')]));
+  const bad=CHECKS.filter(c=>r.checks[c]==='bad');
+  if(bad.length){ lines.push('',`${t('problems')}:`, ...bad.map(c=>'• '+L.checks[c])); }
+  if(r.notes) lines.push('',`${t('note')}: ${r.notes}`);
+  lines.push('',`${t('sPhotos')}: ${r.photos.length}${r.sig?' · '+t('signed'):''}`);
+  return lines.join('\n');
+}
+
+// ---------- history ----------
+function renderHist(){
+  $('hist-count').textContent = recs.length?`(${recs.length})`:'';
+  const q=normPlate($('h-q').value).replace(/-/g,'');
+  const list=recs.filter(r=>!q||r.plate.replace(/-/g,'').includes(q)).sort((a,b)=>b.date.localeCompare(a.date));
+  if(!list.length){ $('hist').innerHTML=`<div class="empty-state">${esc(t('noHist'))}</div>`; return; }
+  $('hist').innerHTML=list.map(r=>{
+    const prev=recs.filter(x=>x.plate===r.plate && x.date<r.date).sort((a,b)=>b.date.localeCompare(a.date))[0];
+    const fresh=newDamages(r,prev||null).length; const nd=Object.keys(r.dmg).length; const bad=CHECKS.filter(c=>r.checks[c]==='bad').length;
+    const typeName={out:t('tOut'),in:t('tIn'),check:t('tCheck')}[r.type];
+    return `<button class="hcard" data-id="${esc(r.id)}">
+      <span class="top"><span class="plate">${esc(r.plate)}</span><span class="pills"><span class="pill type">${esc(typeName)}</span>
+        ${fresh?`<span class="pill new">${t('newDmg')} ${fresh}</span>`:''}${bad?`<span class="pill D">${t('bad')} ${bad}</span>`:''}${!fresh&&!bad?`<span class="pill ok">OK</span>`:''}</span></span>
+      ${r.sample?`<span class="sample">${esc(t('sample'))}</span>`:''}
+      <span class="meta"><span>${esc(r.model||'')}</span><span>${esc(fmtDate(r.date))}</span><span class="mono">${fmtKm(r.km)} km</span><span>⛽ ${r.fuel}/8</span><span>${t('damages')}: ${nd}</span><span>${r.photos.length} ${t('photos')}</span></span>
+    </button>`;
+  }).join('');
+}
+$('hist').addEventListener('click',e=>{ const b=e.target.closest('.hcard'); if(b) openRecord(b.dataset.id); });
+$('h-q').addEventListener('input',renderHist);
+
+function openRecord(id){
+  const r=recs.find(x=>x.id===id); if(!r) return;
+  const txt=reportText(r);
+  openSheet(`<h3 class="mono">${esc(r.plate)}</h3>
+    <pre class="report" id="rep">${esc(txt)}</pre>
+    ${r.photos.length?`<div class="photos">${r.photos.map(p=>`<figure><img alt="" src="${p}"></figure>`).join('')}</div>`:''}
+    ${r.sig?`<img alt="${esc(t('signed'))}" src="${r.sig}" style="background:#fff;border-radius:10px;border:1px solid var(--line);max-height:120px">`:''}
+    <div class="row">
+      <button class="btn primary" id="r-copy" style="flex:1">${esc(t('copy'))}</button>
+      <button class="btn ghost" id="r-dup">${esc(t('edit'))}</button>
+      <button class="btn danger" id="r-del">${esc(t('del'))}</button>
+      <button class="btn ghost" id="r-close">${esc(t('close'))}</button>
+    </div>`);
+  $('r-copy').onclick=async()=>{
+    try{ await navigator.clipboard.writeText(txt); toast(t('copied')); }
+    catch(e){ const sel=getSelection(), rg=document.createRange(); rg.selectNodeContents($('rep')); sel.removeAllRanges(); sel.addRange(rg); }
+  };
+  $('r-dup').onclick=()=>{
+    S={...blank(),plate:r.plate,model:r.model,insp:r.insp,client:r.type==='out'?r.client:'',type:r.type==='out'?'in':'out',
+       dmg:JSON.parse(JSON.stringify(r.dmg)),checks:{...r.checks}};
+    closeSheet(); fillForm(); showTab('new'); saveDraft(); $('f-km').focus();
+  };
+  $('r-del').onclick=async()=>{
+    const b=$('r-del'); if(!b.dataset.sure){ b.dataset.sure='1'; b.textContent=t('delSure'); return; }
+    await delRec(id); recs=await allRecs(); closeSheet(); renderHist(); renderPrev(); renderCar(); renderDmgList();
+  };
+  $('r-close').onclick=closeSheet;
+}
+
+$('export').onclick=()=>{
+  try{
+    const blob=new Blob([JSON.stringify(recs,null,1)],{type:'application/json'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`ez-inspections-${new Date().toISOString().slice(0,10)}.json`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    toast('JSON ⬇');
+  }catch(e){ toast(t('exportFail')); }
+};
+
+// ---------- sheet ----------
+function openSheet(html){ $('sheet').innerHTML=html; $('sheet-bg').hidden=false; }
+function closeSheet(){ $('sheet-bg').hidden=true; $('sheet').innerHTML=''; }
+$('sheet-bg').addEventListener('click',e=>{ if(e.target===$('sheet-bg')) closeSheet(); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape' && !$('sheet-bg').hidden) closeSheet(); });
+
+// ---------- tabs / lang ----------
+function showTab(v){
+  $('view-new').hidden = v!=='new'; $('view-hist').hidden = v!=='hist'; $('savebar').hidden = v!=='new';
+  $('tab-new').setAttribute('aria-selected',v==='new'); $('tab-hist').setAttribute('aria-selected',v==='hist');
+  if(v==='new') requestAnimationFrame(loadSig);
+  ls.set('ezfi-tab',v); window.scrollTo(0,0);
+}
+$('tab-new').onclick=()=>showTab('new'); $('tab-hist').onclick=()=>showTab('hist');
+$('lang-az').onclick=()=>{ lang='az'; ls.set('ezfi-lang',lang); applyLang(); renderCar(); };
+$('lang-ru').onclick=()=>{ lang='ru'; ls.set('ezfi-lang',lang); applyLang(); renderCar(); };
+
+// ---------- boot ----------
+(async()=>{
+  lang = ls.get('ezfi-lang')||'az';
+  $('plates').innerHTML = FLEET.map(([p,m])=>`<option value="${p}">${m}</option>`).join('');
+  await openDB(); recs = await allRecs();
+  if(!recs.length && !ls.get('ezfi-seeded')){
+    const d=new Date(Date.now()-3*864e5); d.setMinutes(d.getMinutes()-d.getTimezoneOffset());
+    const sample={...blank(),id:'sample1',sample:true,type:'out',plate:'77-PL-413',model:'Hyundai Accent',km:45230,date:d.toISOString().slice(0,16),
+      client:'Rentalcars · J. Smith',insp:'Farid',fuel:8,dmg:{rb:{t:'S',n:'sağ künc, 5 sm'},ws:{t:'P',n:'çip'}},notes:'Açar 2 ədəd'};
+    await putRec(sample); recs=await allRecs(); ls.set('ezfi-seeded',true);
+  }
+  const draft=ls.get('ezfi-draft');
+  if(draft){ S={...blank(),...draft,photos:[]}; }
+  else if(recs.every(r=>r.sample)){ S=blank(); S.plate='77-PL-413'; S.model='Hyundai Accent'; S.type='in'; S.km='45780'; S.fuel=5; S.insp='Farid'; S.dmg={rb:{t:'S',n:'sağ künc, 5 sm'},ws:{t:'P',n:'çip'},fld:{t:'D',n:''}}; }
+  fillForm(); applyLang(); renderCar(); showTab(ls.get('ezfi-tab')||'new');
+})();
+})();
+</script>
+</body>
+</html>
